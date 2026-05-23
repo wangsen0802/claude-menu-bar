@@ -6,6 +6,22 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // Accessibility permission warning
+            if !KeyboardSimulator.hasAccessibilityPermission() {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Accessibility permission required for authorization", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                    Button("Grant Permission") {
+                        KeyboardSimulator.requestAccessibilityPermission()
+                    }
+                    .font(.caption)
+                }
+                .padding(.bottom, 4)
+
+                Divider()
+            }
+
             // Header
             HStack {
                 Image(systemName: "terminal.fill")
@@ -73,15 +89,51 @@ struct SessionRowView: View {
 
             Spacer()
 
-            // Jump to terminal button
-            Button {
-                WindowManager.activateTerminal(for: session.pid)
-            } label: {
-                Image(systemName: "arrow.up.right.square")
+            if session.status == .waiting && session.tool != nil {
+                HStack(spacing: 4) {
+                    Button {
+                        authorize(approve: true, session: session)
+                    } label: {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Approve")
+
+                    Button {
+                        authorize(approve: false, session: session)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Reject")
+                }
+            } else {
+                // Jump to terminal button
+                Button {
+                    _ = WindowManager.activateTerminal(for: session.pid)
+                } label: {
+                    Image(systemName: "arrow.up.right.square")
+                }
+                .buttonStyle(.borderless)
+                .help("Jump to terminal")
             }
-            .buttonStyle(.borderless)
-            .help("Jump to terminal")
         }
         .padding(.vertical, 2)
+    }
+
+    private func authorize(approve: Bool, session: Session) {
+        // 1. Activate terminal window first
+        guard WindowManager.activateTerminal(for: session.pid) else { return }
+
+        // 2. Short delay to ensure window is in foreground
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            if approve {
+                KeyboardSimulator.sendApprove()
+            } else {
+                KeyboardSimulator.sendReject()
+            }
+        }
     }
 }
