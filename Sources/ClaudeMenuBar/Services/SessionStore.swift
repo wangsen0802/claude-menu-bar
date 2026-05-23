@@ -42,4 +42,12 @@ final class SessionStore {
     func session(for pid: Int32) -> Session? {
         sessions.first { $0.pid == pid }
     }
+
+    /// Start monitoring the sessions directory for changes
+    func startMonitoring() {
+        monitor.onSessionsChanged = { [weak self] in
+            try? self?.refresh()
+        }
+        monitor.startMonitoring()
+    }
 }

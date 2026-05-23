@@ -14,10 +14,7 @@ struct ClaudeMenuBarApp: App {
             MenuBarView(store: store)
                 .task {
                     try? store.refresh()
-                    // Start a timer to periodically refresh
-                    Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
-                        try? store.refresh()
-                    }
+                    store.startMonitoring()
                 }
         }
         .menuBarExtraStyle(.window)
