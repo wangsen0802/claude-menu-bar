@@ -1,5 +1,6 @@
 // Sources/ClaudeMenuBar/Models/Session.swift
 import Foundation
+import SwiftUI
 
 /// Claude Code 会话状态
 enum SessionStatus: String, Codable, CaseIterable {
@@ -25,6 +26,16 @@ enum SessionStatus: String, Codable, CaseIterable {
         case .waiting: "exclamationmark.circle.fill"
         case .idle: "circle"
         case .error: "xmark.circle.fill"
+        }
+    }
+
+    /// Icon color for status
+    var iconColor: Color {
+        switch self {
+        case .working: .green
+        case .waiting: .yellow
+        case .idle: .gray
+        case .error: .red
         }
     }
 }

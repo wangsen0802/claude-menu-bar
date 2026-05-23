@@ -3,15 +3,22 @@ import SwiftUI
 
 @main
 struct ClaudeMenuBarApp: App {
+    let store = SessionStore()
+
     init() {
-        // Hide Dock icon, menu bar only
         NSApp.setActivationPolicy(.accessory)
     }
 
     var body: some Scene {
-        MenuBarExtra("Claude Menu Bar", systemImage: "circle.fill") {
-            Text("Claude Menu Bar")
-                .padding()
+        MenuBarExtra("Claude Menu Bar", systemImage: store.aggregateStatus.iconName) {
+            MenuBarView(store: store)
+                .task {
+                    try? store.refresh()
+                    // Start a timer to periodically refresh
+                    Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { _ in
+                        try? store.refresh()
+                    }
+                }
         }
         .menuBarExtraStyle(.window)
     }
