@@ -35,6 +35,11 @@ final class SessionMonitor {
         kill(pid, 0) == 0
     }
 
+    /// Check if a session hasn't been updated for too long (10 min default)
+    static func isSessionStale(_ session: Session, threshold: TimeInterval = 600) -> Bool {
+        Date().timeIntervalSince(session.updatedAt) > threshold
+    }
+
     /// Callback when directory contents change
     var onSessionsChanged: (() -> Void)?
 

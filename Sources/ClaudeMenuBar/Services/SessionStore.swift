@@ -29,13 +29,45 @@ final class SessionStore {
         self.monitor = SessionMonitor(sessionsDirectory: sessionsDirectory)
     }
 
-    /// Refresh: re-read files + remove dead processes
+    /// Clean up session files for dead processes
+    func cleanupStaleFiles() {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(atPath: monitor.sessionsDirectory) else { return }
+
+        for file in files where file.hasSuffix(".json") {
+            let pidStr = file.replacingOccurrences(of: ".json", with: "")
+            guard let pid = Int32(pidStr) else { continue }
+
+            if !SessionMonitor.isProcessAlive(pid: pid) {
+                let path = "\(monitor.sessionsDirectory)/\(file)"
+                try? fm.removeItem(atPath: path)
+            }
+        }
+    }
+
+    /// Refresh: cleanup stale files, re-read sessions, remove dead processes, mark stale sessions
     func refresh() throws {
-        var all = try monitor.readAllSessions()
-        all.removeAll { session in
+        cleanupStaleFiles()
+
+        var sessions = try monitor.readAllSessions()
+        sessions.removeAll { session in
             !SessionMonitor.isProcessAlive(pid: session.pid)
         }
-        self.sessions = all
+
+        for i in sessions.indices {
+            if SessionMonitor.isSessionStale(sessions[i]) && sessions[i].status == .working {
+                sessions[i] = Session(
+                    pid: sessions[i].pid,
+                    tty: sessions[i].tty,
+                    status: .error,
+                    tool: sessions[i].tool,
+                    detail: sessions[i].detail,
+                    updatedAt: sessions[i].updatedAt
+                )
+            }
+        }
+
+        self.sessions = sessions
     }
 
     /// Find session by PID
