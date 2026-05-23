@@ -40,6 +40,14 @@ struct Session: Identifiable, Hashable {
     var tool: String?
     var detail: String?
     let updatedAt: Date
+
+    static func == (lhs: Session, rhs: Session) -> Bool {
+        lhs.pid == rhs.pid
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(pid)
+    }
 }
 
 // MARK: - Codable（支持 ISO 8601 日期字符串）

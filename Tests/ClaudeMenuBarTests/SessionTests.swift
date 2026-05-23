@@ -74,6 +74,12 @@ final class SessionTests: XCTestCase {
         XCTAssertNotEqual(s1.id, s3.id)
     }
 
+    func testSessionEqualityOperator() {
+        let s1 = Session(pid: 100, tty: "/dev/ttys001", status: .idle, updatedAt: Date())
+        let s2 = Session(pid: 100, tty: "/dev/ttys002", status: .working, updatedAt: Date().addingTimeInterval(100))
+        XCTAssertEqual(s1, s2)
+    }
+
     // MARK: - Aggregate Status
 
     func testAggregateStatusWorking() {
@@ -99,5 +105,10 @@ final class SessionTests: XCTestCase {
     func testAggregateStatusIdleOnly() {
         let statuses: [SessionStatus] = [.idle, .idle]
         XCTAssertEqual(SessionStatus.aggregate(statuses), .idle)
+    }
+
+    func testAggregateStatusWaitingTakesPriorityOverError() {
+        let statuses: [SessionStatus] = [.waiting, .error]
+        XCTAssertEqual(SessionStatus.aggregate(statuses), .waiting)
     }
 }
