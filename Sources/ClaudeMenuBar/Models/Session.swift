@@ -1,0 +1,85 @@
+// Sources/ClaudeMenuBar/Models/Session.swift
+import Foundation
+
+/// Claude Code 会话状态
+enum SessionStatus: String, Codable, CaseIterable {
+    case working
+    case waiting
+    case idle
+    case error
+
+    /// 从多个会话状态中推导全局状态
+    /// 优先级：waiting > error > working > idle
+    static func aggregate(_ statuses: [SessionStatus]) -> SessionStatus {
+        if statuses.isEmpty { return .idle }
+        if statuses.contains(.waiting) { return .waiting }
+        if statuses.contains(.error) { return .error }
+        if statuses.contains(.working) { return .working }
+        return .idle
+    }
+
+    /// 图标名称（SF Symbol）
+    var iconName: String {
+        switch self {
+        case .working: "circle.fill"
+        case .waiting: "exclamationmark.circle.fill"
+        case .idle: "circle"
+        case .error: "xmark.circle.fill"
+        }
+    }
+}
+
+/// 代表一个 Claude Code 会话
+struct Session: Identifiable, Hashable {
+    /// 使用 PID 作为唯一标识
+    var id: Int32 { pid }
+
+    let pid: Int32
+    let tty: String
+    var status: SessionStatus
+    var tool: String?
+    var detail: String?
+    let updatedAt: Date
+}
+
+// MARK: - Codable（支持 ISO 8601 日期字符串）
+
+extension Session: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case pid, tty, status, tool, detail, updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pid = try container.decode(Int32.self, forKey: .pid)
+        tty = try container.decode(String.self, forKey: .tty)
+        status = try container.decode(SessionStatus.self, forKey: .status)
+        tool = try container.decodeIfPresent(String.self, forKey: .tool)
+        detail = try container.decodeIfPresent(String.self, forKey: .detail)
+
+        // 兼容 ISO 8601 字符串和 Double（时间戳）
+        if let dateString = try? container.decode(String.self, forKey: .updatedAt) {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = formatter.date(from: dateString) {
+                updatedAt = date
+            } else {
+                formatter.formatOptions = [.withInternetDateTime]
+                updatedAt = formatter.date(from: dateString)
+                    ?? Date(timeIntervalSince1970: 0)
+            }
+        } else {
+            updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(pid, forKey: .pid)
+        try container.encode(tty, forKey: .tty)
+        try container.encode(status, forKey: .status)
+        try container.encodeIfPresent(tool, forKey: .tool)
+        try container.encodeIfPresent(detail, forKey: .detail)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
+}
