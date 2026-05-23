@@ -1,5 +1,6 @@
 // Sources/ClaudeMenuBar/Views/MenuBarView.swift
 import SwiftUI
+import ServiceManagement
 
 struct MenuBarView: View {
     let store: SessionStore
@@ -45,6 +46,25 @@ struct MenuBarView: View {
 
             // Bottom actions
             HStack {
+                if #available(macOS 14.0, *) {
+                    Toggle("Launch at Login",
+                           isOn: Binding(
+                               get: { SMAppService.mainApp.status == .enabled },
+                               set: { _ in
+                                   do {
+                                       if SMAppService.mainApp.status == .enabled {
+                                           try SMAppService.mainApp.unregister()
+                                       } else {
+                                           try SMAppService.mainApp.register()
+                                       }
+                                   } catch {
+                                       print("Failed to toggle auto-launch: \(error)")
+                                   }
+                               }
+                           ))
+                    .toggleStyle(.checkbox)
+                    .font(.caption)
+                }
                 Button("Refresh") {
                     try? store.refresh()
                 }
