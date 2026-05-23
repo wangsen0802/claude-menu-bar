@@ -38,6 +38,16 @@ enum SessionStatus: String, Codable, CaseIterable {
         case .error: .red
         }
     }
+
+    /// 中文状态描述
+    var displayText: String {
+        switch self {
+        case .working: "工作中"
+        case .waiting: "等待授权"
+        case .idle: "空闲"
+        case .error: "异常"
+        }
+    }
 }
 
 /// 代表一个 Claude Code 会话
@@ -45,11 +55,17 @@ struct Session: Identifiable, Hashable {
     /// 使用 PID 作为唯一标识
     var id: Int32 { pid }
 
+    /// 状态描述文本：中文状态 + PID
+    var statusText: String {
+        "\(status.displayText) · PID \(pid)"
+    }
+
     let pid: Int32
     let tty: String
     var status: SessionStatus
     var tool: String?
     var detail: String?
+    var cwd: String?
     let updatedAt: Date
 
     static func == (lhs: Session, rhs: Session) -> Bool {
@@ -65,7 +81,7 @@ struct Session: Identifiable, Hashable {
 
 extension Session: Codable {
     private enum CodingKeys: String, CodingKey {
-        case pid, tty, status, tool, detail, updatedAt
+        case pid, tty, status, tool, detail, cwd, updatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -73,8 +89,9 @@ extension Session: Codable {
         pid = try container.decode(Int32.self, forKey: .pid)
         tty = try container.decode(String.self, forKey: .tty)
         status = try container.decode(SessionStatus.self, forKey: .status)
-        tool = try container.decodeIfPresent(String.self, forKey: .tool)
-        detail = try container.decodeIfPresent(String.self, forKey: .detail)
+        tool = try container.decodeIfPresent(String.self, forKey: .tool).nilIfEmpty
+        detail = try container.decodeIfPresent(String.self, forKey: .detail).nilIfEmpty
+        cwd = try container.decodeIfPresent(String.self, forKey: .cwd).nilIfEmpty
 
         // 兼容 ISO 8601 字符串和 Double（时间戳）
         if let dateString = try? container.decode(String.self, forKey: .updatedAt) {
@@ -99,6 +116,18 @@ extension Session: Codable {
         try container.encode(status, forKey: .status)
         try container.encodeIfPresent(tool, forKey: .tool)
         try container.encodeIfPresent(detail, forKey: .detail)
+        try container.encodeIfPresent(cwd, forKey: .cwd)
         try container.encode(updatedAt, forKey: .updatedAt)
+    }
+}
+
+// MARK: - Helper
+
+extension Optional where Wrapped == String {
+    var nilIfEmpty: String? {
+        switch self {
+        case .some(let s): s.isEmpty ? nil : s
+        case .none: nil
+        }
     }
 }

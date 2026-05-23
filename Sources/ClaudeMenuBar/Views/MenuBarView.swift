@@ -7,13 +7,13 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Accessibility permission warning
+            // 辅助功能权限提示
             if !KeyboardSimulator.hasAccessibilityPermission() {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label("Accessibility permission required for authorization", systemImage: "exclamationmark.triangle.fill")
+                    Label("授权功能需要辅助功能权限", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                         .font(.caption)
-                    Button("Grant Permission") {
+                    Button("授权") {
                         KeyboardSimulator.requestAccessibilityPermission()
                     }
                     .font(.caption)
@@ -26,14 +26,14 @@ struct MenuBarView: View {
             // Header
             HStack {
                 Image(systemName: "terminal.fill")
-                Text("Claude Code Sessions")
+                Text("Claude Code 会话")
                     .font(.headline)
             }
 
             Divider()
 
             if store.sessions.isEmpty {
-                Text("No active sessions")
+                Text("暂无活跃会话")
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 4)
             } else {
@@ -47,7 +47,7 @@ struct MenuBarView: View {
             // Bottom actions
             HStack {
                 if #available(macOS 14.0, *) {
-                    Toggle("Launch at Login",
+                    Toggle("开机启动",
                            isOn: Binding(
                                get: { SMAppService.mainApp.status == .enabled },
                                set: { _ in
@@ -65,11 +65,13 @@ struct MenuBarView: View {
                     .toggleStyle(.checkbox)
                     .font(.caption)
                 }
-                Button("Refresh") {
-                    try? store.refresh()
+                Button("刷新") {
+                    Task { @MainActor in
+                        try? store.refresh()
+                    }
                 }
                 Spacer()
-                Button("Quit") {
+                Button("退出") {
                     NSApplication.shared.terminate(nil)
                 }
             }
@@ -89,14 +91,23 @@ struct SessionRowView: View {
                 .font(.title3)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("PID: \(session.pid)")
+                Text(session.statusText)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .fontWeight(.medium)
+
+                if let cwd = session.cwd {
+                    Text(cwdAbbrev(cwd))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
 
                 if let tool = session.tool {
-                    Text(tool)
-                        .font(.caption)
-                        .fontWeight(.medium)
+                    HStack(spacing: 4) {
+                        Text(tool)
+                            .font(.caption2)
+                            .fontWeight(.medium)
+                    }
                 }
 
                 if let detail = session.detail {
@@ -118,7 +129,7 @@ struct SessionRowView: View {
                             .foregroundStyle(.green)
                     }
                     .buttonStyle(.borderless)
-                    .help("Approve")
+                    .help("批准")
 
                     Button {
                         authorize(approve: false, session: session)
@@ -127,27 +138,27 @@ struct SessionRowView: View {
                             .foregroundStyle(.red)
                     }
                     .buttonStyle(.borderless)
-                    .help("Reject")
+                    .help("拒绝")
                 }
             } else {
-                // Jump to terminal button
                 Button {
                     _ = WindowManager.activateTerminal(for: session.pid)
                 } label: {
                     Image(systemName: "arrow.up.right.square")
                 }
                 .buttonStyle(.borderless)
-                .help("Jump to terminal")
+                .help("跳转到终端")
             }
         }
         .padding(.vertical, 2)
     }
 
-    private func authorize(approve: Bool, session: Session) {
-        // 1. Activate terminal window first
-        guard WindowManager.activateTerminal(for: session.pid) else { return }
+    private func cwdAbbrev(_ path: String) -> String {
+        path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+    }
 
-        // 2. Short delay to ensure window is in foreground
+    private func authorize(approve: Bool, session: Session) {
+        guard WindowManager.activateTerminal(for: session.pid) else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             if approve {
                 KeyboardSimulator.sendApprove()

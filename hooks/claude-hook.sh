@@ -20,7 +20,13 @@ INPUT=$(cat || true)
 
 # Get PID (hook is child of Claude Code, PPID is Claude Code PID)
 PID="${PPID:-$$}"
-TTY=$(tty 2>/dev/null | sed 's/.*\///' || echo "unknown")
+
+# Get TTY correctly using ps (tty command doesn't work in hook context)
+TTY=$(ps -o tty= -p "$PID" 2>/dev/null | tr -d ' \n')
+if [ -z "$TTY" ] || [ "$TTY" = "??" ]; then
+    TTY="unknown"
+fi
+
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 # Extract tool info from stdin JSON
@@ -45,7 +51,7 @@ case "$EVENT" in
         STATUS="working"
         ;;
     "stop"|"Stop")
-        STATUS="waiting"
+        STATUS="idle"
         ;;
     "notification"|"Notification")
         STATUS="working"
@@ -55,20 +61,25 @@ case "$EVENT" in
         ;;
 esac
 
-# Write session file
+# Get working directory
+CWD=$(pwd 2>/dev/null || echo "")
+
+# Write session file — empty strings become null
 jq -n \
     --argjson pid "$PID" \
     --arg tty "$TTY" \
     --arg status "$STATUS" \
     --arg tool "$TOOL" \
     --arg detail "$DETAIL" \
+    --arg cwd "$CWD" \
     --arg updatedAt "$TIMESTAMP" \
     '{
         pid: $pid,
         tty: $tty,
         status: $status,
-        tool: ($tool // null),
-        detail: ($detail // null),
+        tool: ($tool | if . == "" then null else . end),
+        detail: ($detail | if . == "" then null else . end),
+        cwd: ($cwd | if . == "" then null else . end),
         updatedAt: $updatedAt
     }' > "$SESSION_DIR/${PID}.json"
 

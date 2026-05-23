@@ -7,10 +7,6 @@ struct ClaudeMenuBarApp: App {
     @State private var blinkVisible = true
     @State private var blinkTimer: Timer?
 
-    init() {
-        NSApp.setActivationPolicy(.accessory)
-    }
-
     /// Dynamic menu bar icon — blinks when waiting for authorization
     var menuBarIconName: String {
         let status = store.aggregateStatus
@@ -27,10 +23,11 @@ struct ClaudeMenuBarApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Claude Menu Bar", systemImage: menuBarIconName) {
+        MenuBarExtra("Claude 状态栏", systemImage: menuBarIconName) {
             MenuBarView(store: store)
                 .task {
-                    try? store.refresh()
+                    NSApp.setActivationPolicy(.accessory)
+                    await store.refreshAsync()
                     store.startMonitoring()
                     startBlinkTimer()
                 }

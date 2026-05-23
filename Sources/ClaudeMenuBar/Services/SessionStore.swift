@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// Manages all Claude Code session states
-@Observable
+@MainActor @Observable
 final class SessionStore {
     /// Active sessions
     private(set) var sessions: [Session] = []
@@ -50,6 +50,7 @@ final class SessionStore {
         cleanupStaleFiles()
 
         var sessions = try monitor.readAllSessions()
+
         sessions.removeAll { session in
             !SessionMonitor.isProcessAlive(pid: session.pid)
         }
@@ -62,12 +63,19 @@ final class SessionStore {
                     status: .error,
                     tool: sessions[i].tool,
                     detail: sessions[i].detail,
+                    cwd: sessions[i].cwd,
                     updatedAt: sessions[i].updatedAt
                 )
             }
         }
 
         self.sessions = sessions
+    }
+
+    /// Async refresh — yields to SwiftUI run loop so @Observable changes are picked up
+    @MainActor
+    func refreshAsync() async {
+        try? refresh()
     }
 
     /// Find session by PID
@@ -78,7 +86,10 @@ final class SessionStore {
     /// Start monitoring the sessions directory for changes
     func startMonitoring() {
         monitor.onSessionsChanged = { [weak self] in
-            try? self?.refresh()
+            guard let self else { return }
+            Task { @MainActor in
+                try? self.refresh()
+            }
         }
         monitor.startMonitoring()
     }
