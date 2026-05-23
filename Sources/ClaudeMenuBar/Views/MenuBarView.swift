@@ -72,6 +72,15 @@ struct SessionRowView: View {
             }
 
             Spacer()
+
+            // Jump to terminal button
+            Button {
+                WindowManager.activateTerminal(for: session.pid)
+            } label: {
+                Image(systemName: "arrow.up.right.square")
+            }
+            .buttonStyle(.borderless)
+            .help("Jump to terminal")
         }
         .padding(.vertical, 2)
     }
